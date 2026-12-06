@@ -1,0 +1,39 @@
+name: Launcher download for the website
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'launcher-v')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: website-launcher-download
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Extract the player from the latest signed launcher update
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./.github/download/export-player.ps1 -OutputDirectory download
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: download
+      - name: Publish the verified download
+        id: deployment
+        uses: actions/deploy-pages@v4
