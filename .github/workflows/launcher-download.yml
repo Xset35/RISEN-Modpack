@@ -6,23 +6,18 @@ on:
   workflow_dispatch:
 
 permissions: {}
+concurrency:
+  group: ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'launcher-v')) && 'website-launcher-download' || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'launcher-v')
     runs-on: ubuntu-latest
-    concurrency:
-      group: website-launcher-download
-      cancel-in-progress: false
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
@@ -31,9 +26,21 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: ./.github/download/export-player.ps1 -OutputDirectory download
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: download
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Publish the verified download
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
