@@ -7,12 +7,23 @@ on:
 
 permissions: {}
 concurrency:
-  group: ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'launcher-v')) && 'website-launcher-download' || github.run_id }}
+  group: ${{ github.event_name == 'workflow_dispatch' && 'website-launcher-download' || github.run_id }}
   cancel-in-progress: false
 
 jobs:
+  request-publication:
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'launcher-v')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the website publication on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run launcher-download.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   build:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'launcher-v')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
